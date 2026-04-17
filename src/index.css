@@ -1,0 +1,155 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  --color-background: #000000;
+  --color-foreground: #ffffff;
+  --color-primary: #C026D3; /* Fuchsia 600 */
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #111111;
+  --color-secondary-foreground: #a1a1aa;
+  --color-accent: #22d3ee; /* Cyan 400 */
+  --color-accent-foreground: #000000;
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-input: rgba(255, 255, 255, 0.05);
+  --color-ring: #C026D3;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  
+  html, body {
+    @apply bg-background text-foreground antialiased selection:bg-primary/30 selection:text-white;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+
+  #root {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    width: 100%;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display tracking-tighter font-bold uppercase italic;
+  }
+}
+
+@layer utilities {
+  .logo-h {
+    font-size: 2.25rem;
+    font-weight: 800;
+    font-family: var(--font-display);
+    line-height: 1;
+    letter-spacing: -0.05em;
+  }
+  .logo-j {
+    font-size: 2.25rem;
+    font-weight: 800;
+    font-family: var(--font-display);
+    line-height: 1;
+    margin-left: -2px;
+    letter-spacing: -0.05em;
+    @apply text-primary;
+  }
+  .logo-circle {
+    @apply border-2 border-primary;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 4px;
+    background: transparent;
+    transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .logo-circle:hover {
+    @apply border-accent scale-110 shadow-[0_0_20px_rgba(34,211,238,0.4)];
+  }
+  .logo-i {
+    @apply bg-primary;
+    width: 6px;
+    height: 24px;
+    border-radius: 3px;
+    transition: all 0.5s;
+  }
+  .logo-circle:hover .logo-i {
+    @apply bg-accent;
+  }
+  
+  .glass {
+    @apply bg-white/[0.02] backdrop-blur-2xl border border-white/5;
+  }
+  
+  .studio-glow {
+    @apply absolute inset-0 pointer-events-none;
+    background: 
+      radial-gradient(circle at 0% 0%, rgba(192, 38, 211, 0.1) 0%, transparent 40%),
+      radial-gradient(circle at 100% 100%, rgba(34, 211, 238, 0.1) 0%, transparent 40%);
+  }
+
+  .main-content {
+    flex: 1 0 auto;
+    width: 100%;
+    position: relative;
+    z-index: 10;
+  }
+
+  .studio-card {
+    @apply relative overflow-hidden bg-[#0A0A0B] border border-white/[0.06] rounded-2xl p-8 transition-all duration-500 hover:border-white/20 hover:bg-[#0E0E0F];
+  }
+
+  .studio-card::after {
+    content: '';
+    @apply absolute inset-0 bg-gradient-to-br from-primary/5 to-transparent opacity-0 transition-opacity duration-500 pointer-events-none;
+  }
+
+  .studio-card:hover::after {
+    @apply opacity-100;
+  }
+
+  .btn-studio {
+    @apply relative inline-flex items-center justify-center font-bold uppercase tracking-[0.2em] text-[11px] h-14 px-8 rounded-full transition-all duration-300 active:scale-95 disabled:opacity-50;
+  }
+
+  .btn-studio-primary {
+    @apply relative inline-flex items-center justify-center font-bold uppercase tracking-[0.2em] text-[11px] h-14 px-8 rounded-full transition-all duration-300 active:scale-95 disabled:opacity-50 bg-white text-black hover:bg-primary hover:text-white shadow-xl hover:shadow-primary/20;
+  }
+
+  .btn-studio-outline {
+    @apply relative inline-flex items-center justify-center font-bold uppercase tracking-[0.2em] text-[11px] h-14 px-8 rounded-full transition-all duration-300 active:scale-95 disabled:opacity-50 border border-white/10 text-white hover:border-white/30 hover:bg-white/5;
+  }
+}
+
+:root {
+  --radius: 1rem;
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #0A0A0B;
+  --card-foreground: #ffffff;
+  --popover: #0A0A0B;
+  --popover-foreground: #ffffff;
+  --primary: #C026D3;
+  --primary-foreground: #ffffff;
+  --secondary: #111111;
+  --secondary-foreground: #a1a1aa;
+  --muted: #111111;
+  --muted-foreground: #71717a;
+  --accent: #22d3ee;
+  --accent-foreground: #000000;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.05);
+  --ring: #C026D3;
+}

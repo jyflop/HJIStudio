@@ -1,0 +1,41 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin", "user"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Content": {
+      "title": "Content",
+      "description": "Games, Apps, or Web Tools",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string", "enum": ["game", "app", "tool"] },
+        "price": { "type": "string", "enum": ["free", "paid"] },
+        "thumbnailUrl": { "type": "string", "format": "uri" },
+        "contentUrl": { "type": "string", "format": "uri" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "price", "thumbnailUrl", "contentUrl"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Individual user profiles"
+    },
+    "/content/{contentId}": {
+      "schema": "Content",
+      "description": "Uploaded games, apps, and tools"
+    }
+  }
+}
