@@ -1,5 +1,5 @@
 {
   "name": "Studio",
-  "description": "A high-end digital studio platform for hosting games and tools, now featuring integrated Stripe payment processing for premium content.",
+  "description": "A high-end digital studio platform for hosting games and tools, now featuring integrated Payfast payment processing for premium content.",
   "requestFramePermissions": []
 }

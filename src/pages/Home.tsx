@@ -24,7 +24,7 @@ export default function Home() {
   const location = useLocation();
 
   useEffect(() => {
-    // Handle returning from Stripe
+    // Handle returning from Payfast
     const params = new URLSearchParams(location.search);
     const status = params.get('payment_status');
     const itemId = params.get('item_id');
@@ -101,7 +101,7 @@ export default function Home() {
       const data = await response.json();
 
       if (data.url) {
-        // Redirect to Stripe Checkout
+        // Redirect to Payfast
         window.location.href = data.url;
       } else {
         throw new Error(data.error || 'Failed to initialize session');
