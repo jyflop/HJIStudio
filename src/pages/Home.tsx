@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
-import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
+import { collection, query, orderBy, onSnapshot, addDoc, serverTimestamp, where } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useAuth } from '../AuthContext';
 import { ContentItem, Category } from '../types';
@@ -19,6 +19,9 @@ export default function Home() {
   const [filter, setFilter] = useState<Category | 'all'>('all');
   const [selectedItem, setSelectedItem] = useState<ContentItem | null>(null);
   const [paymentStatus, setPaymentStatus] = useState<'idle' | 'processing' | 'success'>('idle');
+  const [showFallback, setShowFallback] = useState(false);
+  const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
+  const [ownedIds, setOwnedIds] = useState<Set<string>>(new Set());
   const { user, profile, isAdmin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -29,13 +32,24 @@ export default function Home() {
     const status = params.get('payment_status');
     const itemId = params.get('item_id');
 
-    if (status === 'success' && itemId) {
+    if (status === 'success' && itemId && user) {
       toast.success('Synchronization Complete', {
         description: 'Your premium clearance has been verified.'
       });
       
       // Auto-open content after success
       const item = items.find(i => i.id === itemId);
+      
+      // Record purchase in Firestore if not already owned
+      if (!ownedIds.has(itemId)) {
+        addDoc(collection(db, 'purchases'), {
+           userId: user.uid,
+           contentId: itemId,
+           amount: item?.priceAmount || 0,
+           purchasedAt: serverTimestamp()
+        }).catch(err => console.error("Error saving purchase record:", err));
+      }
+
       if (item) {
         window.open(item.contentUrl, '_blank');
       }
@@ -62,6 +76,21 @@ export default function Home() {
     return () => unsubscribe();
   }, []);
 
+  // Listen for user purchases
+  useEffect(() => {
+    if (!user) {
+      setOwnedIds(new Set());
+      return;
+    }
+
+    const q = query(collection(db, 'purchases'), where('userId', '==', user.uid));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const ids = new Set(snapshot.docs.map(doc => doc.data().contentId));
+      setOwnedIds(ids);
+    });
+    return () => unsubscribe();
+  }, [user]);
+
   const handleAccess = (item: ContentItem) => {
     if (!user) {
       toast.error('Authentication Required', {
@@ -70,8 +99,9 @@ export default function Home() {
       navigate('/login');
       return;
     }
-    
-    if (item.price === 'paid') {
+
+    // Check for lifetime ownership or free status
+    if (item.price === 'paid' && !ownedIds.has(item.id || '')) {
       setSelectedItem(item);
       return;
     }
@@ -100,16 +130,24 @@ export default function Home() {
 
       const data = await response.json();
 
-      if (data.url) {
-        // Redirect to Payfast
-        window.location.href = data.url;
+      if (response.ok && data.url) {
+        setPaymentUrl(data.url);
+        // Redirect to Payfast in a NEW window to avoid iframe restrictions
+        const paymentWindow = window.open(data.url, '_blank');
+        
+        if (!paymentWindow) {
+          toast.error('Browser Blocked Popup', {
+            description: 'Please allow popups and click the launch button to continue.'
+          });
+          setShowFallback(true);
+        }
       } else {
-        throw new Error(data.error || 'Failed to initialize session');
+        throw new Error(data.error || 'The merchant node returned an invalid response.');
       }
     } catch (error: any) {
       console.error('Payment Error:', error);
       toast.error('Secure Gateway Error', {
-        description: error.message || 'Could not connect to merchant node.'
+        description: error.message || 'Could not connect to merchant node. Please check your network or server logs.'
       });
       setPaymentStatus('idle');
     }
@@ -258,8 +296,15 @@ export default function Home() {
                       referrerPolicy="no-referrer"
                     />
                     <div className="absolute top-4 right-4 z-20">
-                      <Badge className="bg-black/80 backdrop-blur-md text-white border-white/20 rounded-full px-4 h-8 font-bold uppercase text-[9px] tracking-widest">
-                        {item.price === 'free' ? 'Complementary' : `$${item.priceAmount || 0}`}
+                      <Badge className={cn(
+                        "backdrop-blur-md text-white border-white/20 rounded-full px-4 h-8 font-bold uppercase text-[9px] tracking-widest",
+                        ownedIds.has(item.id || '') ? "bg-emerald-500/80" : "bg-black/80"
+                      )}>
+                        {ownedIds.has(item.id || '') ? (
+                          <span className="flex items-center gap-2 italic"><CheckCircle2 className="w-3 h-3" /> Lifetime Access</span>
+                        ) : (
+                          item.price === 'free' ? 'Complementary' : `$${item.priceAmount || 0}`
+                        )}
                       </Badge>
                     </div>
                   </div>
@@ -281,10 +326,15 @@ export default function Home() {
                         onClick={() => handleAccess(item)}
                         className={cn(
                           "btn-studio-primary flex-grow h-14 group",
-                          item.price === 'paid' && "bg-primary text-white hover:bg-primary/90"
+                          item.price === 'paid' && !ownedIds.has(item.id || '') && "bg-primary text-white hover:bg-primary/90"
                         )}
                       >
-                        {item.price === 'paid' ? (
+                        {ownedIds.has(item.id || '') ? (
+                          <span className="flex items-center gap-3">
+                            <Zap className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
+                            Open {item.category}
+                          </span>
+                        ) : item.price === 'paid' ? (
                           <span className="flex items-center gap-3">
                             <Shield className="w-4 h-4" />
                             Secure Access
@@ -335,7 +385,14 @@ export default function Home() {
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-[1000] flex items-center justify-center p-6"
           >
-            <div className="absolute inset-0 bg-black/90 backdrop-blur-3xl" onClick={() => paymentStatus === 'idle' && setSelectedItem(null)} />
+            <div className="absolute inset-0 bg-black/90 backdrop-blur-3xl" onClick={() => {
+              if (paymentStatus === 'idle' || paymentUrl) {
+                setSelectedItem(null);
+                setPaymentStatus('idle');
+                setPaymentUrl(null);
+                setShowFallback(false);
+              }
+            }} />
             
             <motion.div 
               initial={{ scale: 0.9, y: 20 }}
@@ -395,6 +452,24 @@ export default function Home() {
                                  Verifying merchant node connections <br/> 
                                  Encrypting digital clearance channel
                               </p>
+
+                              {paymentUrl && (
+                                <motion.div 
+                                  initial={{ opacity: 0, y: 10 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  className="pt-6"
+                                >
+                                  <Button 
+                                    className="bg-primary text-white font-black uppercase text-[10px] tracking-widest h-12 px-8 rounded-full shadow-[0_0_20px_rgba(192,38,211,0.3)] hover:scale-105 transition-transform"
+                                    onClick={() => window.open(paymentUrl, '_blank')}
+                                  >
+                                    Initialize Secure Gateway
+                                  </Button>
+                                  <p className="text-slate-600 text-[8px] uppercase tracking-widest mt-4 font-bold">
+                                    Required for Firefox and Safari security compliance.
+                                  </p>
+                                </motion.div>
+                              )}
                            </div>
                         </div>
                       ) : (

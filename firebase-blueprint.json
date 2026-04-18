@@ -26,6 +26,18 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "description", "category", "price", "thumbnailUrl", "contentUrl"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Record of a successful item acquisition",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "contentId": { "type": "string" },
+        "amount": { "type": "number" },
+        "purchasedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "contentId", "purchasedAt"]
     }
   },
   "firestore": {
@@ -36,6 +48,10 @@
     "/content/{contentId}": {
       "schema": "Content",
       "description": "Uploaded games, apps, and tools"
+    },
+    "/purchases/{purchaseId}": {
+      "schema": "Purchase",
+      "description": "History of user purchases"
     }
   }
 }

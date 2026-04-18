@@ -25,6 +25,13 @@ service cloud.firestore {
     //   - thumbnailUrl: string (required)
     //   - contentUrl: string (required)
     //   - createdAt: timestamp (required)
+    // Collection: purchases
+    // Document ID: {purchaseId}
+    // Fields:
+    //   - userId: string (required)
+    //   - contentId: string (required)
+    //   - amount: number (required)
+    //   - purchasedAt: timestamp (required)
     //
     // ===============================================================
 
@@ -62,7 +69,16 @@ service cloud.firestore {
              data.category in ['game', 'app', 'tool'] &&
              data.price in ['free', 'paid'] &&
              data.thumbnailUrl is string &&
-             data.contentUrl is string;
+             data.contentUrl is string &&
+             (!data.keys().hasAny(['priceAmount']) || data.priceAmount is number);
+    }
+
+    function isValidPurchase(data) {
+      return data.keys().hasAll(['userId', 'contentId', 'amount', 'purchasedAt']) &&
+             data.userId == request.auth.uid &&
+             data.contentId is string &&
+             data.amount is number &&
+             data.purchasedAt == request.time;
     }
 
     // ===============================================================
@@ -78,6 +94,13 @@ service cloud.firestore {
     match /content/{contentId} {
       allow read, get, list: if true;
       allow write: if isAdmin();
+    }
+
+    match /purchases/{purchaseId} {
+      allow read, get: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid && isValidPurchase(request.resource.data);
+      allow update, delete: if isAdmin();
     }
 
     match /test/connection {

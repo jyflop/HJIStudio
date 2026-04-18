@@ -19,3 +19,11 @@ export interface ContentItem {
   contentUrl: string;
   createdAt: any; // Firestore Timestamp
 }
+
+export interface Purchase {
+  id?: string;
+  userId: string;
+  contentId: string;
+  amount: number;
+  purchasedAt: any; // Firestore Timestamp
+}

@@ -11,18 +11,44 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Payfast constants
-const PAYFAST_URL = process.env.NODE_ENV === "production" 
-  ? "https://www.payfast.co.za/eng/process" 
-  : "https://sandbox.payfast.co.za/eng/process";
+function getPayfastUrl(merchantId: string) {
+  // If the merchant ID starts with 100, it is a Sandbox ID
+  if (merchantId.startsWith("100") || process.env.NODE_ENV !== "production") {
+    return "https://sandbox.payfast.co.za/eng/process";
+  }
+  return "https://www.payfast.co.za/eng/process";
+}
 
 function generatePayfastSignature(data: Record<string, string>, passphrase?: string) {
-  // Construct the query string
-  let queryString = Object.keys(data)
-    .filter(key => data[key] !== "")
-    .map(key => `${key}=${encodeURIComponent(data[key].trim()).replace(/%20/g, "+")}`)
-    .join("&");
+  // Payfast requires parameters to be in this EXACT order
+  const keys = [
+    "merchant_id",
+    "merchant_key",
+    "return_url",
+    "cancel_url",
+    "notify_url",
+    "name_first",
+    "name_last",
+    "email_address",
+    "m_payment_id",
+    "amount",
+    "item_name",
+    "item_description",
+  ];
 
-  if (passphrase) {
+  let queryString = "";
+  
+  keys.forEach(key => {
+    if (data[key] !== undefined && data[key] !== "") {
+      queryString += `${key}=${encodeURIComponent(data[key].trim()).replace(/%20/g, "+")}&`;
+    }
+  });
+
+  // Remove trailing ampersand
+  queryString = queryString.slice(0, -1);
+
+  // Append passphrase IF it was provided and is not empty
+  if (passphrase && passphrase.trim() !== "") {
     queryString += `&passphrase=${encodeURIComponent(passphrase.trim()).replace(/%20/g, "+")}`;
   }
 
@@ -40,37 +66,44 @@ async function startServer() {
     try {
       const { itemId, title, amount } = req.body;
       
-      const merchantId = process.env.PAYFAST_MERCHANT_ID || "";
-      const merchantKey = process.env.PAYFAST_MERCHANT_KEY || "";
-      const passphrase = process.env.PAYFAST_PASSPHRASE || "";
-      const appUrl = process.env.APP_URL || `http://localhost:${PORT}`;
+      const merchantId = process.env.PAYFAST_MERCHANT_ID;
+      const merchantKey = process.env.PAYFAST_MERCHANT_KEY;
+      const passphrase = process.env.PAYFAST_PASSPHRASE;
+      
+      // Get the APP_URL and normalize it (remove trailing slash if present)
+      let appUrl = (process.env.APP_URL || `http://localhost:${PORT}`).replace(/\/$/, "");
 
-      // Payfast basic parameters
+      if (!merchantId || !merchantKey) {
+        return res.status(400).json({ 
+          error: "PAYFAST_MERCHANT_ID and PAYFAST_MERCHANT_KEY not found. Please add them to the Secrets panel." 
+        });
+      }
+
+      // Payfast basic parameters in a stable object
       const payfastData: Record<string, string> = {
         merchant_id: merchantId,
         merchant_key: merchantKey,
         return_url: `${appUrl}/?payment_status=success&item_id=${itemId}`,
         cancel_url: `${appUrl}/?payment_status=cancel`,
         notify_url: `${appUrl}/api/payfast-notify`,
-        name_first: "Customer",
-        name_last: "User",
-        email_address: "customer@example.com",
         m_payment_id: itemId,
-        amount: amount.toFixed(2),
+        amount: Number(amount).toFixed(2),
         item_name: title,
       };
 
       const signature = generatePayfastSignature(payfastData, passphrase);
-      payfastData["signature"] = signature;
-
-      // Construct the redirect URL with all parameters
-      const params = new URLSearchParams(payfastData).toString();
-      const redirectUrl = `${PAYFAST_URL}?${params}`;
+      const baseUrl = getPayfastUrl(merchantId);
+      
+      // Construct the redirect URL with the signature
+      const params = new URLSearchParams(payfastData);
+      params.append("signature", signature);
+      
+      const redirectUrl = `${baseUrl}?${params.toString()}`;
 
       res.json({ url: redirectUrl });
     } catch (error: any) {
       console.error("Payfast Error:", error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: error.message || "Internal server error during session creation" });
     }
   });
 
