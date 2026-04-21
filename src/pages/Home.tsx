@@ -321,7 +321,7 @@ export default function Home() {
 
                     <div className="h-[1px] bg-white/5 w-full" />
 
-                    <div className="flex items-center justify-between gap-4 pt-2">
+                    <div className="flex items-center gap-4 pt-2">
                       <Button 
                         onClick={() => handleAccess(item)}
                         className={cn(
@@ -351,14 +351,6 @@ export default function Home() {
                           </span>
                         )}
                       </Button>
-                      <a 
-                        href={item.contentUrl} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="h-14 w-14 rounded-full border border-white/10 flex items-center justify-center text-slate-500 hover:text-white hover:border-white/30 transition-all"
-                      >
-                        <ExternalLink className="w-5 h-5" />
-                      </a>
                     </div>
                   </div>
                 </motion.div>
